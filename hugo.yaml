@@ -15,10 +15,10 @@ params:
     Content: Can be Info, links, about...
 
   socialIcons: # optional
-    - name: "<platform>"
-      url: "<link>"
-    - name: "<platform 2>"
-      url: "<link2>"
+    - name: github
+      url: https://github.com/junan76
+    - name: bilibili
+      url: https://space.bilibili.com/258537970
 
 outputs:
   home:
