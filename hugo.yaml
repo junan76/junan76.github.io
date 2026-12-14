@@ -20,6 +20,11 @@ params:
     - name: bilibili
       url: https://space.bilibili.com/258537970
 
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+
 outputs:
   home:
     - HTML
