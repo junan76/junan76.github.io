@@ -2,37 +2,36 @@
 date: '2026-12-10T12:40:44+08:00'
 draft: false
 title: '调试linux内核'
+summary: 'linux 内核运行在应用程序之下, 如何对它进行源码级调试呢?'
 tags: ['linux', 'debug']
 ---
 
-对于操作系统内核之上的应用程序, 调试起来比较容易. 以`gdb`调试器为例, 有三种使用方式:
+> linux 内核运行在应用程序之下, 如何对它进行源码级调试呢?
 
-1. `gdb`直接启动应用程序
-2. `gdb attach`应用程序
-3. `gdb`作为`client`, 连接另一个`gdb server`, 由`server`完成对应用程序的控制
+以 gdb 调试器为例, 有三种方式可以调试应用程序:
+
+1.  gdb 直接启动应用程序
+2.  gdb attach 应用程序
+3.  gdb 作为 client , 连接另一个 gdb server , 由 server 完成对应用程序的控制
 
 注意:
 
 - 方式(2), 可能会遇到权限问题, 比如被调试的进程是特权进程
-- 方式(3), 可以实现远程调试, CPU架构也可以不同, `gdb client`和`gdb server`之间的协议一致即可
+- 方式(3), 可以实现远程调试, CPU架构也可以不同,  gdb client 和 gdb server 之间的协议一致即可
 
-## 如何调试`Linux`内核
+但是对于 linux 内核来说, gdb 是不能直接进行调试的, 因为 gdb 的底层实现, 依赖内核的 ptrace 系统调用, 在调试内核的时候, 是没有 ptrace 可以调用的. 对于这个问题, 也有三种解决方案:
 
-`gdb`的底层实现, 依赖内核的`ptrace`系统调用, 在调试内核的时候, 是没有`ptrace`可以调用的, 所以`gdb`不能直接对内核进行调试. 对于这种情况, 也有三种调试方案:
+1. 使用 qemu 运行 Linux , 并且在 qemu 内部启动一个 gdb sever 
+2. 使用 Linux 自己的 kdb/kgdb , 相当于内核自己启动了一个 gdb server 
+3. 使用 JLink 等硬件调试工具
 
-1. 使用`Qemu`运行`Linux`, 并且在`Qemu`内部启动一个`gdb sever`
-2. 使用`Linux`自己的`kdb/kgdb`, 相当于内核自己启动了一个`gdb server`
-3. 使用`JLink`等硬件调试工具
+方式(1), (2)都是软件的解决方案, 需要 gdb client 远程连接到 gdb server , 区别在于 gdb server 运行在哪, 本文讨论第一种方式.
 
-方式(1), (2)都是软件的解决方案, 需要`gdb client`远程连接到`gdb server`, 区别在于`gdb server`运行在哪里.
-
----
-
-## 使用`Qemu`和`gdb`调试内核
+## 使用 qemu 和 gdb 调试内核
 
 ### 编译内核
 
-以arm64架构的内核为例, 需要额外开启和调试相关的配置选项, 构建完成之后得到:
+以 arm64 架构的内核为例, 需要额外开启和调试相关的配置选项, 构建完成之后得到:
 
 ```shell
 $ # 用于调试
@@ -45,7 +44,7 @@ arch/arm64/boot/Image.gz: gzip compressed data, max compression, from Unix, orig
 
 ### 准备initramfs
 
-基于busybox构建和制作initramfs的方法如下:
+基于 busybox 构建和制作 initramfs 的方法如下:
 
 ```shell
 $ # 构建
@@ -60,9 +59,9 @@ $ cd _install/ && find . | cpio -H newc -o | gzip > ../initramfs.cpio.gz
 
 另外需要注意:
 
-- 可以使用busybox的[最新稳定版本](https://www.busybox.net/downloads/), 或者[github镜像](https://github.com/vda-linux/busybox_mirror.git)
-- 不要使用发行版提供的编译工具链, 可能缺少头文件, 推荐使用ARM等公司提供的第三方工具链
-- 在menuconfig中配置为静态编译, 这样可以避免从工具链拷贝动态链接库
+- 最好使用 busybox 的[最新稳定版本](https://www.busybox.net/downloads/), 或者[github镜像](https://github.com/vda-linux/busybox_mirror.git)
+- 不要使用发行版提供的编译工具链, 可能缺少头文件, 推荐使用 ARM 等公司提供的[第三方工具链](https://gitlab.arm.com/tooling/gnu-toolchains-for-arm)
+- 在 menuconfig 中配置为静态编译, 这样可以避免从工具链拷贝动态链接库
 
 ### 启动内核
 
@@ -87,13 +86,13 @@ $ qemu-system-aarch64 -h | grep "\-s "
 
 注意:
 
-`nokaslr`启动参数很重要, 决定了断点是否能够命中.
+`nokaslr`启动参数很重要, 决定了断点是否能够命中. 原因如下:
 
-出于安全原因, 内核会对自己的虚拟地址空间布局进行某种随即化处理, 如果没有这个参数, 内核中各个符号的地址会和`ELF`中的记录不一致, 导致`gdb`断点失效. 如果不想启用这个参数, 可以关闭`KASLR`相关配置选项.
+出于安全原因, 内核会对自己的虚拟地址空间布局进行某种随即化处理, 如果没有这个参数, 内核中各个符号的地址会和 ELF 中的记录不一致, 导致 gdb 断点失效. 如果不想启用这个参数, 可以关闭`KASLR`相关配置选项.
 
 ### 开始调试
 
-使用支持arm64架构的`gdb`, 加载内核的`ELF`文件, 获取其中的符号信息, 之后连接`gdb server`并设置断点:
+使用支持arm64架构的 gdb , 加载内核的 ELF 文件, 获取其中的符号信息, 之后连接 gdb server 并设置断点:
 
 ```shell
 $ aarch64-none-linux-gnu-gdb vmlinux
