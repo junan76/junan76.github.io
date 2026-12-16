@@ -1,14 +1,12 @@
 ---
-date: '2026-12-10T12:40:44+08:00'
+date: '2026-10-10T12:40:44+08:00'
 draft: false
 title: '调试linux内核'
 summary: 'linux 内核运行在应用程序之下, 如何对它进行源码级调试呢?'
 tags: ['linux', 'debug']
 ---
 
-> linux 内核运行在应用程序之下, 如何对它进行源码级调试呢?
-
-以 gdb 调试器为例, 有三种方式可以调试应用程序:
+对于普通的应用程序, 以 gdb 调试器为例, 有三种调试方法:
 
 1.  gdb 直接启动应用程序
 2.  gdb attach 应用程序
@@ -16,8 +14,8 @@ tags: ['linux', 'debug']
 
 注意:
 
-- 方式(2), 可能会遇到权限问题, 比如被调试的进程是特权进程
-- 方式(3), 可以实现远程调试, CPU架构也可以不同,  gdb client 和 gdb server 之间的协议一致即可
+- 方法(2), 可能会遇到权限问题, 比如被调试的进程是特权进程
+- 方法(3), 可以实现远程调试, CPU架构也可以不同,  gdb client 和 gdb server 之间的协议一致即可
 
 但是对于 linux 内核来说, gdb 是不能直接进行调试的, 因为 gdb 的底层实现, 依赖内核的 ptrace 系统调用, 在调试内核的时候, 是没有 ptrace 可以调用的. 对于这个问题, 也有三种解决方案:
 
@@ -25,7 +23,7 @@ tags: ['linux', 'debug']
 2. 使用 Linux 自己的 kdb/kgdb , 相当于内核自己启动了一个 gdb server 
 3. 使用 JLink 等硬件调试工具
 
-方式(1), (2)都是软件的解决方案, 需要 gdb client 远程连接到 gdb server , 区别在于 gdb server 运行在哪, 本文讨论第一种方式.
+其中(1), (2)都是软件的解决方案, 需要 gdb client 远程连接到 gdb server , 区别在于 gdb server 运行在哪, 本文讨论第一种方案.
 
 ## 使用 qemu 和 gdb 调试内核
 

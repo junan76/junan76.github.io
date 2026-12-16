@@ -1,16 +1,16 @@
 ---
-date: '2026-12-10T12:40:44+08:00'
+date: '2026-10-12T12:40:44+08:00'
 draft: false
 title: '调试linux内核模块'
 summary: 'linux 系统启动之后, 大量的内核模块是动态加载的, 这种情况下怎么对模块进行调试呢?'
 tags: ['linux', 'debug', 'kernel module']
 ---
 
-> 内核模块对应的`.ko`文件, 本质上和普通的`.o`文件一样, 属于 ELF 中的`Relocatable file`, 文件内的普通已定义符号, 是根据其所在 section 基址和他在 section 内的偏移计算得到的.
+内核模块对应的`.ko`文件, 本质上和普通的`.o`文件一样, 属于 ELF 中的`Relocatable file`. 对于文件内定义的符号, 地址可以根据其所在的 section 基址和在 section 内的偏移计算得到; 而对于引用的外部符号, 地址会在链接时计算.
 
-二者的区别在于, `.ko`文件的**链接过程**是内核在运行期间动态完成的, 模块加载的地址不确定, 导致符号实际在内存中的地址和`.ko`文件中记录不一致.
+内核在加载`.ko`文件时, 会为各个 section 分配内存, 解析外部符号并完成重定位. 由于模块的加载地址不确定, 因此无法在编译阶段确定模块中函数最终的运行时地址.
 
-这给 gdb 设置断点带来了困难, 因为设置断点, 本质上是修改内存中对应地址的指令. 我们需要某种方式通知 gdb, 模块加载的地址是什么, gdb 才能够重新计算出模块中每个符号实际的地址.
+这给 gdb 设置断点带来了困难, 因为 gdb 需要知道目标函数实际的运行时地址. 我们需要某种方式通知 gdb, 模块加载的地址是什么, gdb 才能够重新计算出模块中每个符号实际的地址.
 
 ## 准备调试
 
@@ -38,7 +38,7 @@ vmlinux-gdb.py: symbolic link to XXX/linux-7.3.7/scripts/gdb/vmlinux-gdb.py
 
 3. libcomposite.ko
 
-这个模块核心功能是: 把一个支持 USB Device Controller 的 linux 设备, 模拟成 U盘, 串口, 网卡等. Android 手机通过 USB 共享网络就是他的典型应用之一.
+这个模块的核心功能是: 把一个支持 USB Device Controller 的 linux 设备, 模拟成 U盘, 串口, 网卡等. Android 手机通过 USB 共享网络就是他的典型应用之一.
 
 ```shell
 $ make drivers/usb/gadget/libcomposite.ko -j$(nproc)
@@ -102,7 +102,7 @@ busybox 实现的 lsmod 可以看到模块的加载地址, 他实际上是从`/p
 
 - 使用 gdb 原生命令
 
-`add-symbol-file`会从文件中加载额外的符号信息, 需要指定`.text`段在内存中的地址, 如果地址不连续, 可以分别指定其他 section 的名字和地址.
+`add-symbol-file`会从文件中加载额外的符号信息, 需要指定`.text`在内存中的地址, 如果还需要调试模块中的全局变量, 可以通过`-s`参数分别指定`.data`, .bss等 section 的加载地址.
 
 ```shell
 (gdb) add-symbol-file drivers/usb/gadget/libcomposite.ko 0xbf000000
@@ -155,3 +155,7 @@ Breakpoint 1, gadgets_make (group=0xbf00903c, name=0xcca09ed0 "g1") at drivers/u
 ```
 
 接下来就可以跟踪模块源码, 分析 USB Gadget 的创建过程了. Happy Hacking!
+
+## 参考资料
+
+[1]. https://docs.kernel.org/process/debugging/gdb-kernel-debugging.html
